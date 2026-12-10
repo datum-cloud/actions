@@ -6,6 +6,9 @@ on:
 jobs:
   set-iteration:
     name: Set project iteration field
+    # A pull_request from a fork gets no repository secrets, so the app token
+    # step can only fail there. Skip those runs instead of failing them.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - name: Generate GitHub App token
