@@ -18,6 +18,8 @@ Builds and pushes Docker images to GitHub Container Registry (ghcr.io).
 - `drop-distrusted-roots` (optional, default `true`): Builds the Dockerfile to a local OCI layout, then adds a layer from `scripts/drop-distrusted-roots/` that rewrites the image's CA certificate files without the eMudhra emSign C1, C3 and G3 roots, and pushes that. `test-drop-distrusted-roots.yaml` runs the filter tests and the same two builds on a distroless fixture. See [`docs/publish-docker/`](docs/publish-docker/README.md#distrusted-ca-roots).
 - `runner` (optional, default `ubuntu-latest`): Runner label for the job. Point it only at a runner with Docker; on milo-os that is `milo-linux-kind` (being added in https://github.com/datum-cloud/infra/issues/9954).
 - `timeout-minutes` (optional, default `60`): Maximum minutes the build job may run before GitHub cancels it. Normal builds across consumers take 1-23 minutes.
+- `cache-scope` (optional, default empty): GitHub Actions cache scope for the BuildKit layer cache. Empty keeps BuildKit's default scope, which every image in a repository shares, so a repository publishing several images should give each its own. See [`docs/publish-docker/`](docs/publish-docker/README.md#build-cache).
+- `cache-export` (optional, default `true`): Export the layer cache with `mode=max` after the build. Turn it off when later builds never hit the cache.
 
 **Automatic Build Arguments:**
 The workflow automatically injects these build arguments:

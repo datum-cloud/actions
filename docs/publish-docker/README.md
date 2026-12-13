@@ -20,6 +20,10 @@ pushes a Docker image to **GitHub Container Registry**.
   before GitHub cancels it, instead of waiting for the 6 hour default. Normal builds
   across consumers take 1-23 minutes (p95 up to 16); raise it only for a build that
   legitimately runs longer, such as a multi-arch build under QEMU.
+- **cache-scope** (optional, default empty): GitHub Actions cache scope for the
+  BuildKit layer cache. See [Build cache](#build-cache).
+- **cache-export** (optional, default `true`): Export the layer cache after the build.
+  See [Build cache](#build-cache).
 
 ### Secrets
 
@@ -76,6 +80,20 @@ writes a root's own file empty so OpenSSL's hashed symlinks to it no longer
 resolve. It does not touch language-specific stores such as Python's certifi
 or Java's `cacerts`. Set `drop-distrusted-roots: false` to push the Dockerfile's
 output unchanged.
+
+## Build cache
+
+Every build reads the BuildKit layer cache from the GitHub Actions cache and, by
+default, writes it back with `mode=max`, which exports every stage's layers.
+
+- With no `cache-scope`, every image in the repository uses BuildKit's default
+  scope, so each build overwrites the cache the previous image wrote. A
+  repository that publishes several images should give each one its own scope,
+  such as its image name.
+- `cache-export: false` keeps the cache read but skips the export. Use it when
+  later builds never hit the cache, for example when stage inputs change every
+  run. A large multi-stage export can take several minutes and several GB of the
+  repository's 10 GB cache quota.
 
 ## Best Practices
 
