@@ -11,12 +11,26 @@ The calling repository must provide:
 
 - A **`Taskfile.yml`** with a task matching `task-command` (default:
   `nix-update-hash`).
-- A **script** (invoked by that task) that recomputes the `vendorHash` and
-  writes it back to `flake.nix`. The task must run without arguments and exit
-  non-zero on failure.
+- A command (run by that task) that recomputes the `vendorHash` and writes it
+  back to `flake.nix`. The task must run without arguments and exit non-zero
+  on failure.
 
-See [`datumctl/scripts/update-nix-hash.go`](https://github.com/datum-cloud/datumctl/blob/main/scripts/update-nix-hash.go)
-for a reference implementation.
+[`nix-update`](https://github.com/Mic92/nix-update) from nixpkgs does this, so
+the calling repo needs no script of its own. For a flake whose Go package is
+`packages.<system>.default`:
+
+```yaml
+tasks:
+  nix-update-hash:
+    desc: Update the vendorHash in flake.nix after go.mod or go.sum change
+    cmds:
+      # --inputs-from . runs nix-update from the nixpkgs pinned in flake.lock.
+      - nix run --inputs-from . nixpkgs#nix-update -- --flake --version=skip default
+```
+
+Replace `default` with the package's attribute name if it differs. `nix-update`
+leaves `flake.nix` alone when the hash is already correct, and exits non-zero
+when the modules fail to download.
 
 ## Inputs
 
@@ -59,8 +73,8 @@ jobs:
 
 1. Checks out the repository at the triggering commit.
 2. Installs Nix, Go, and Task.
-3. Runs `task <task-command>`; the calling repo's script recomputes
-   `vendorHash` and writes it back to `flake.nix`.
+3. Runs `task <task-command>`, which recomputes `vendorHash` and writes it
+   back to `flake.nix`.
 4. Diffs `flake.nix`. If unchanged, exits cleanly with no commit.
 5. Commits the updated `flake.nix` to the triggering branch through the
    GitHub API, so GitHub signs the commit. The commit only lands if the
