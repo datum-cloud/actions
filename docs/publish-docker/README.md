@@ -24,6 +24,10 @@ pushes a Docker image to **GitHub Container Registry**.
   BuildKit layer cache. See [Build cache](#build-cache).
 - **cache-export** (optional, default `true`): Export the layer cache after the build.
   See [Build cache](#build-cache).
+- **cache-mounts** (optional, default empty): JSON map of BuildKit cache mount ids to
+  their Dockerfile targets, carried between runs. See [Cache mounts](#cache-mounts).
+- **cache-mounts-key-files** (optional, default `**/go.sum`): `hashFiles` pattern that
+  keys the `cache-mounts` cache.
 
 ### Secrets
 
@@ -94,6 +98,33 @@ default, writes it back with `mode=max`, which exports every stage's layers.
   later builds never hit the cache, for example when stage inputs change every
   run. A large multi-stage export can take several minutes and several GB of the
   repository's 10 GB cache quota.
+
+## Cache mounts
+
+The BuildKit layer cache does not hold `RUN --mount=type=cache` contents, so a
+fresh runner starts every cache mount empty and a Go build compiles the whole
+module from cold. `cache-mounts` carries named mounts between runs:
+
+```yaml
+    with:
+      cache-mounts: '{"go-mod": "/go/pkg/mod", "go-build": "/root/.cache/go-build"}'
+```
+
+with Dockerfile steps such as
+`RUN --mount=type=cache,id=go-build,target=/root/.cache/go-build go build ...`.
+
+- The cache is keyed per image on the hash of `cache-mounts-key-files`. Every
+  run restores it, falling back to the image's newest earlier cache when the key
+  misses.
+- Only a build on the default branch whose key missed extracts and saves the
+  mounts, so a cache is written once per change to the key files. Pull
+  requests, tags and other refs only restore it, so they cannot fill the
+  repository's 10 GB cache quota or evict the default branch's entry.
+- Restoring and injecting a 602 MB Go cache took 67s in a measured site image
+  build, whose Go step fell from 161s to 6s. Extraction is paid only on a
+  default-branch miss.
+- Go's build cache is keyed on its inputs, so a warm build links the same
+  binary as a cold one; use `-trimpath` so paths do not differ either.
 
 ## Best Practices
 
