@@ -20,6 +20,8 @@ Builds and pushes Docker images to GitHub Container Registry (ghcr.io).
 - `timeout-minutes` (optional, default `60`): Maximum minutes the build job may run before GitHub cancels it. Normal builds across consumers take 1-23 minutes.
 - `cache-scope` (optional, default empty): GitHub Actions cache scope for the BuildKit layer cache. Empty keeps BuildKit's default scope, which every image in a repository shares, so a repository publishing several images should give each its own. See [`docs/publish-docker/`](docs/publish-docker/README.md#build-cache).
 - `cache-export` (optional, default `true`): Export the layer cache with `mode=max` after the build. Turn it off when later builds never hit the cache.
+- `cache-mounts` (optional, default empty): JSON map of BuildKit cache mount ids to their Dockerfile targets. Their contents are restored from the Actions cache before the build and saved only after a default-branch build whose key missed, through `reproducible-containers/buildkit-cache-dance`. See [`docs/publish-docker/`](docs/publish-docker/README.md#cache-mounts).
+- `cache-mounts-key-files` (optional, default `**/go.sum`): `hashFiles` pattern that keys the `cache-mounts` cache.
 
 **Automatic Build Arguments:**
 The workflow automatically injects these build arguments:

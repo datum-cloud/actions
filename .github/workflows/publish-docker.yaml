@@ -40,6 +40,16 @@ on:
         type: string
         description: "The GitHub organization used in the container registry path (e.g. `milo-os`). Defaults to `datum-cloud`."
         default: "datum-cloud"
+      cache-mounts:
+        required: false
+        type: string
+        description: "JSON map of BuildKit cache mount ids to their targets in the Dockerfile, such as {\"go-build\": \"/root/.cache/go-build\"}. When set, their contents are restored from the GitHub Actions cache before the build and saved after a build on the default branch whose key missed. Empty, the default, carries nothing between runs."
+        default: ""
+      cache-mounts-key-files:
+        required: false
+        type: string
+        description: "hashFiles pattern whose hash keys the cache-mounts cache, such as go.sum. A change to those files starts a new cache, seeded from the newest earlier one."
+        default: "**/go.sum"
       drop-distrusted-roots:
         required: false
         type: boolean
@@ -128,6 +138,41 @@ jobs:
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
         with:
           platforms: ${{ inputs.platforms }}
+
+      - name: Restore and save cache mounts
+        if: inputs.cache-mounts != '' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        id: cache-mounts-save
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ${{ runner.temp }}/cache-mounts
+          key: publish-docker-${{ inputs.registry-organization }}-${{ inputs.image-name }}-${{ hashFiles(inputs.cache-mounts-key-files) }}
+          restore-keys: publish-docker-${{ inputs.registry-organization }}-${{ inputs.image-name }}-
+
+      - name: Restore cache mounts
+        if: inputs.cache-mounts != '' && github.ref != format('refs/heads/{0}', github.event.repository.default_branch)
+        id: cache-mounts-restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ${{ runner.temp }}/cache-mounts
+          key: publish-docker-${{ inputs.registry-organization }}-${{ inputs.image-name }}-${{ hashFiles(inputs.cache-mounts-key-files) }}
+          restore-keys: publish-docker-${{ inputs.registry-organization }}-${{ inputs.image-name }}-
+
+      - name: Map cache mounts
+        if: inputs.cache-mounts != ''
+        id: cache-map
+        env:
+          CACHE_MOUNTS: ${{ inputs.cache-mounts }}
+        run: |
+          echo "map=$(jq -c --arg root "$RUNNER_TEMP/cache-mounts" 'with_entries({key: ($root + "/" + .key), value: {target: .value, id: .key}})' <<<"$CACHE_MOUNTS")" >> "$GITHUB_OUTPUT"
+
+      - name: Inject cache mounts
+        if: inputs.cache-mounts != ''
+        uses: reproducible-containers/buildkit-cache-dance@5422eac04292c961a382e0f584ea0f03ad9da723 # v3.4.0
+        with:
+          cache-map: ${{ steps.cache-map.outputs.map }}
+          scratch-dir: ${{ runner.temp }}/cache-dance
+          skip-extraction: ${{ steps.cache-mounts-save.outputs.cache-hit != 'false' }}
+          utility-image: ghcr.io/containerd/busybox:latest@sha256:52f73a0a43a16cf37cd0720c90887ce972fe60ee06a687ee71fb93a7ca601df7
 
       - name: Log in to Container Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
