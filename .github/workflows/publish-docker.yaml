@@ -50,6 +50,16 @@ on:
         type: number
         description: "Maximum minutes the build job may run before GitHub cancels it. Defaults to 60, over 2x the slowest normal build seen across consumers (23 minutes)."
         default: 60
+      cache-scope:
+        required: false
+        type: string
+        description: "GitHub Actions cache scope for BuildKit layers. Set a distinct scope per image when one repository publishes several images, so they stop overwriting each other's cache. Empty uses BuildKit's default scope."
+        default: ""
+      cache-export:
+        required: false
+        type: boolean
+        description: "Export the BuildKit layer cache to the GitHub Actions cache after the build. Turn it off when later builds never hit the cache, to skip the export time and the cache storage."
+        default: true
     secrets:
       build-secrets:
         required: false
@@ -181,8 +191,8 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           platforms: ${{ inputs.platforms }}
           target: ${{ inputs.target }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: ${{ inputs.cache-scope != '' && format('type=gha,scope={0}', inputs.cache-scope) || 'type=gha' }}
+          cache-to: ${{ inputs.cache-export && (inputs.cache-scope != '' && format('type=gha,mode=max,scope={0}', inputs.cache-scope) || 'type=gha,mode=max') || '' }}
           build-args: |
             VERSION=${{ steps.version-tag.outputs.build_version }}
             GIT_COMMIT=${{ github.sha }}
