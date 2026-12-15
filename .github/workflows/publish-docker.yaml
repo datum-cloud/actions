@@ -145,8 +145,8 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ${{ runner.temp }}/cache-mounts
-          key: publish-docker-${{ inputs.registry-organization }}-${{ inputs.image-name }}-${{ hashFiles(inputs.cache-mounts-key-files) }}
-          restore-keys: publish-docker-${{ inputs.registry-organization }}-${{ inputs.image-name }}-
+          key: publish-docker-${{ inputs.registry-organization }}-${{ inputs.image-name }}-mounts-${{ hashFiles(inputs.cache-mounts-key-files) }}
+          restore-keys: publish-docker-${{ inputs.registry-organization }}-${{ inputs.image-name }}-mounts-
 
       - name: Restore cache mounts
         if: inputs.cache-mounts != '' && github.ref != format('refs/heads/{0}', github.event.repository.default_branch)
@@ -154,8 +154,8 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ${{ runner.temp }}/cache-mounts
-          key: publish-docker-${{ inputs.registry-organization }}-${{ inputs.image-name }}-${{ hashFiles(inputs.cache-mounts-key-files) }}
-          restore-keys: publish-docker-${{ inputs.registry-organization }}-${{ inputs.image-name }}-
+          key: publish-docker-${{ inputs.registry-organization }}-${{ inputs.image-name }}-mounts-${{ hashFiles(inputs.cache-mounts-key-files) }}
+          restore-keys: publish-docker-${{ inputs.registry-organization }}-${{ inputs.image-name }}-mounts-
 
       - name: Map cache mounts
         if: inputs.cache-mounts != ''
@@ -171,7 +171,7 @@ jobs:
         with:
           cache-map: ${{ steps.cache-map.outputs.map }}
           scratch-dir: ${{ runner.temp }}/cache-dance
-          skip-extraction: ${{ steps.cache-mounts-save.outputs.cache-hit != 'false' }}
+          skip-extraction: ${{ steps.cache-mounts-save.outcome != 'success' || steps.cache-mounts-save.outputs.cache-hit == 'true' }}
           utility-image: ghcr.io/containerd/busybox:latest@sha256:52f73a0a43a16cf37cd0720c90887ce972fe60ee06a687ee71fb93a7ca601df7
 
       - name: Log in to Container Registry
