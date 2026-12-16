@@ -135,7 +135,7 @@ jobs:
         run: mv "$GITHUB_WORKSPACE/.drop-distrusted-roots-action/scripts/drop-distrusted-roots" "$RUNNER_TEMP/drop-distrusted-roots" && rm -rf "$GITHUB_WORKSPACE/.drop-distrusted-roots-action"
 
       - name: Pull Docker Hub images through a mirror
-        uses: datum-cloud/actions/docker-hub-mirror@bed5b38f73c67114f42c1ed750d215386967ffb1
+        uses: datum-cloud/actions/docker-hub-mirror@31ea26c1936dfe03e64c2ec6da66d63d96195a31
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
