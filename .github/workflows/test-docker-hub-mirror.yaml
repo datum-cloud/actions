@@ -53,6 +53,17 @@ jobs:
           docker-hub-mirror/use-mirror.sh
           [[ $(sudo cat /etc/docker/daemon.json) == "$before" ]]
 
+  no-config:
+    name: A job that cannot write Buildx settings still passes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: echo "BUILDX_CONFIG=/proc/no-such-directory" >> "$GITHUB_ENV"
+      - uses: ./docker-hub-mirror
+
   no-docker:
     name: A job without Docker still passes
     runs-on: ubuntu-latest

@@ -19,9 +19,9 @@ fi
 
 # Buildx gives this file to every builder that names no config of its own.
 buildkit_config=${BUILDX_CONFIG:-${DOCKER_CONFIG:-$HOME/.docker}/buildx}/buildkitd.default.toml
-if [[ ! -e $buildkit_config ]]; then
-  mkdir -p "${buildkit_config%/*}"
-  printf '[registry."docker.io"]\n  mirrors = ["%s"]\n' "$mirror" >"$buildkit_config"
+if [[ ! -e $buildkit_config ]] && ! { mkdir -p "${buildkit_config%/*}" &&
+  printf '[registry."docker.io"]\n  mirrors = ["%s"]\n' "$mirror" >"$buildkit_config"; } 2>/dev/null; then
+  skip "$buildkit_config is not writable"
 fi
 
 current=$(sudo -n cat "$daemon_config" 2>/dev/null || echo '{}')
