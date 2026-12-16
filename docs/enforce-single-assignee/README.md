@@ -8,7 +8,7 @@ detected, all but the most recently assigned user are automatically removed.
 
 ### Inputs
 
-This workflow does not require any inputs.
+- **runner** (optional, default `ubuntu-latest`): Runner label for the job, for callers that run on their own runner. A single label only. Needs a runner with the tools the workflow uses: `gh` and `jq`.
 
 ### Required Permissions
 

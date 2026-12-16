@@ -2,13 +2,18 @@ name: Enforce Single Assignee
 
 on:
   workflow_call:
+    inputs:
+      runner:
+        description: Runner label for the job. Point it only at a runner that has the tools the workflow needs.
+        type: string
+        default: ubuntu-latest
   issues:
     types: [assigned]
 
 jobs:
   enforce:
     name: Enforce Single Assignee
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     concurrency:
       group: enforce-single-assignee-${{ github.event.issue.number }}
     permissions:
