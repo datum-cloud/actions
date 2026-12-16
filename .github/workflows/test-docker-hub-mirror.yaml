@@ -1,0 +1,76 @@
+name: Test Docker Hub mirror
+
+on:
+  pull_request:
+    paths:
+      - "docker-hub-mirror/**"
+      - ".github/workflows/test-docker-hub-mirror.yaml"
+  push:
+    branches: [main]
+    paths:
+      - "docker-hub-mirror/**"
+      - ".github/workflows/test-docker-hub-mirror.yaml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  mirror:
+    name: Pull and build with Docker Hub blocked
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      # Must survive the daemon reload.
+      registry:
+        image: mirror.gcr.io/library/registry:3.0.0
+        ports: ["5000:5000"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: shellcheck docker-hub-mirror/*.sh
+      - uses: ./docker-hub-mirror
+      - name: The service container is still running
+        run: curl -fsS http://localhost:5000/v2/
+      - name: Block Docker Hub for the daemon
+        run: echo "127.0.0.1 registry-1.docker.io auth.docker.io index.docker.io" | sudo tee -a /etc/hosts
+      - name: The daemon pulls through the mirror
+        run: docker pull docker.io/library/alpine:3.22
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - name: A BuildKit builder pulls through the mirror
+        run: |
+          builder=$(docker ps --format '{{.Names}}' | grep '^buildx_buildkit_')
+          docker exec "$builder" sh -c 'echo "127.0.0.1 registry-1.docker.io auth.docker.io index.docker.io" >> /etc/hosts'
+          printf '# syntax=docker/dockerfile:1\nFROM docker.io/library/busybox:1.37\nRUN true\n' | docker buildx build --no-cache --progress plain -
+      - name: A second run changes nothing
+        run: |
+          before=$(sudo cat /etc/docker/daemon.json)
+          docker-hub-mirror/use-mirror.sh
+          [[ $(sudo cat /etc/docker/daemon.json) == "$before" ]]
+
+  no-config:
+    name: A job that cannot write Buildx settings still passes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: echo "BUILDX_CONFIG=/proc/no-such-directory" >> "$GITHUB_ENV"
+      - uses: ./docker-hub-mirror
+
+  no-docker:
+    name: A job without Docker still passes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo systemctl stop docker.socket docker
+      - uses: ./docker-hub-mirror
