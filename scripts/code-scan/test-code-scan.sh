@@ -139,6 +139,45 @@ payload_line() {
   printf '];%300s%s\n' '' "void 'inert';${1:-}"
 }
 
+semgrep_python=$(dirname "$(command -v semgrep)")/python
+lock=$script_dir/requirements.txt
+
+lock_case() {
+  local name=$1 expected=$2 file=$3 status=0
+  output=$("$semgrep_python" "$script_dir/check-lock.py" "$file" 2>&1) || status=$?
+  if [[ $status -eq $expected ]]; then
+    report "$name" true "exit $status"
+  else
+    report "$name" false "exit $status, want $expected"
+  fi
+}
+
+lock_case lock-matches-semgrep 0 "$lock"
+
+sed 's/^wcmatch==[^ ]*/wcmatch==13.0/' "$lock" > "$test_root/lock-wcmatch.txt"
+lock_case lock-bad-wcmatch 1 "$test_root/lock-wcmatch.txt"
+expect_output lock-bad-wcmatch 'requires wcmatch' 'the lock pins 13.0'
+
+sed 's/^opentelemetry-api==[^ ]*/opentelemetry-api==1.37.0/' "$lock" > "$test_root/lock-opentelemetry.txt"
+lock_case lock-bad-opentelemetry 1 "$test_root/lock-opentelemetry.txt"
+expect_output lock-bad-opentelemetry 'requires opentelemetry-api' 'the lock pins 1.37.0'
+
+sed '/^wcmatch==/d' "$lock" > "$test_root/lock-missing.txt"
+lock_case lock-missing-pin 1 "$test_root/lock-missing.txt"
+expect_output lock-missing-pin 'the lock has no pin for it'
+
+sed 's/^semgrep==[^ ]*/semgrep==1.0.0/' "$lock" > "$test_root/lock-semgrep.txt"
+lock_case lock-other-semgrep 1 "$test_root/lock-semgrep.txt"
+
+: > "$test_root/lock-empty.txt"
+lock_case lock-empty 2 "$test_root/lock-empty.txt"
+
+if output=$("$semgrep_python" -m pip check --disable-pip-version-check 2>&1); then
+  report lock-consistent true "every installed package's requirements are met"
+else
+  report lock-consistent false "pip check found a conflict"
+fi
+
 run_case clean clean 0
 
 run_case injected-eslint injected-eslint 1

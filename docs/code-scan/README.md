@@ -332,3 +332,19 @@ is in the file's header). `install-semgrep.sh` installs it with `pip
 release of any dependency fails the install rather than running inside the
 scanner. Renovate's `pip-compile` manager bumps `requirements.in` and
 regenerates the lock file.
+
+`--no-deps` means pip never compares the locked versions with what Semgrep
+asks for. `check-lock.py` does that in the tests, and fails when a pin is
+missing or outside the range the installed Semgrep declares.
+
+### Held dependencies
+
+`renovate.json` lists two packages under `ignoreDeps`, because their security
+fixes are outside the range Semgrep supports. They move when a Semgrep release
+allows it. Read Semgrep's requirements on each bump, and remove the hold once
+the fixed version is in range.
+
+| Package | Semgrep 1.189.0 asks for | Fixed in | Why the scan isn't exposed |
+|---|---|---|---|
+| `wcmatch` | `~=8.3` | 11.2 and 13.0 ([GHSA-53pm-wgxf-c6qf](https://github.com/advisories/GHSA-53pm-wgxf-c6qf), [GHSA-5fhc-4v76-7q52](https://github.com/advisories/GHSA-5fhc-4v76-7q52)) | Semgrep uses it only to match file paths against the `paths` of a rule. A slow match needs a pattern with several `*` or three or more `**`. The rules here have at most one `*`, and at most two `**` after Semgrep expands them. Keep new rules, and any `extra-rules`, within that. |
+| `mcp` | `==1.29.0` | 1.30.0 ([GHSA-qx49-fqc8-xw99](https://github.com/advisories/GHSA-qx49-fqc8-xw99) and four others) | The flaws are in MCP servers and HTTP clients. The scan runs only `semgrep scan`, which starts neither. |
