@@ -334,17 +334,32 @@ scanner. Renovate's `pip-compile` manager bumps `requirements.in` and
 regenerates the lock file.
 
 `--no-deps` means pip never compares the locked versions with what Semgrep
-asks for. `check-lock.py` does that in the tests, and fails when a pin is
-missing or outside the range the installed Semgrep declares.
+asks for. `check-lock.py` does that in the tests. It fails when a pin is
+missing or outside the range the installed Semgrep declares, and when `pip
+check` reports any other conflict.
 
-### Held dependencies
+### Exception for `mcp`
 
-`renovate.json` lists two packages under `ignoreDeps`, because their security
-fixes are outside the range Semgrep supports. They move when a Semgrep release
-allows it. Read Semgrep's requirements on each bump, and remove the hold once
-the fixed version is in range.
+Semgrep 1.189.0 requires `mcp==1.29.0`, and the lock pins 1.30.0. That release
+fixes five advisories, one of them high
+([GHSA-qx49-fqc8-xw99](https://github.com/advisories/GHSA-qx49-fqc8-xw99)), and
+no fixed version is in Semgrep's range.
 
-| Package | Semgrep 1.189.0 asks for | Fixed in | Why the scan isn't exposed |
-|---|---|---|---|
-| `wcmatch` | `~=8.3` | 11.2 and 13.0 ([GHSA-53pm-wgxf-c6qf](https://github.com/advisories/GHSA-53pm-wgxf-c6qf), [GHSA-5fhc-4v76-7q52](https://github.com/advisories/GHSA-5fhc-4v76-7q52)) | Semgrep uses it only to match file paths against the `paths` of a rule. A slow match needs a pattern with several `*` or three or more `**`. The rules here have at most one `*`, and at most two `**` after Semgrep expands them. Keep new rules, and any `extra-rules`, within that. |
-| `mcp` | `==1.29.0` | 1.30.0 ([GHSA-qx49-fqc8-xw99](https://github.com/advisories/GHSA-qx49-fqc8-xw99) and four others) | The flaws are in MCP servers and HTTP clients. The scan runs only `semgrep scan`, which starts neither. |
+`uv.toml` sets the version when the lock is regenerated, and `check-lock.py`
+names the exception. The check accepts 1.30.0 only. It also fails once Semgrep
+allows 1.30.0 or changes what it asks for. When Semgrep allows it, delete
+`uv.toml` and the exception, then regenerate the lock.
+
+### Hold on `wcmatch`
+
+`renovate.json` lists `wcmatch` under `ignoreDeps`. Semgrep 1.189.0 asks for
+`~=8.3`, and the fixes are in 11.2 and 13.0
+([GHSA-53pm-wgxf-c6qf](https://github.com/advisories/GHSA-53pm-wgxf-c6qf),
+[GHSA-5fhc-4v76-7q52](https://github.com/advisories/GHSA-5fhc-4v76-7q52)).
+Read Semgrep's requirements on each bump, and remove the hold once a fixed
+version is in range.
+
+Semgrep uses `wcmatch` only to match file paths against the `paths` of a rule.
+A slow match needs a pattern with several `*` or three or more `**`. The rules
+here have at most one `*`, and at most two `**` after Semgrep expands them.
+Keep new rules, and any `extra-rules`, within that.
