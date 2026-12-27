@@ -4,6 +4,11 @@
     "local>datum-cloud/.github:renovate-config",
     "helpers:pinGitHubActionDigests"
   ],
+  "description": "mcp and wcmatch are ignored because their security fixes are outside the range Semgrep declares, and the code scan never runs the affected code; see Held dependencies in docs/code-scan/README.md",
+  "ignoreDeps": [
+    "mcp",
+    "wcmatch"
+  ],
   "ignorePaths": [
     "**/node_modules/**",
     "scripts/vuln-scan/testdata/**",
