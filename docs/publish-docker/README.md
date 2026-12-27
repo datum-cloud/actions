@@ -200,3 +200,10 @@ jobs:
       build-secrets: |
         "my-registry-auth=${{ secrets.MY_REGISTRY_AUTH }}"
 ```
+
+## Docker Hub images
+
+The build pulls Docker Hub images through
+[`docker-hub-mirror`](../docker-hub-mirror/README.md), with Docker Hub as the
+fallback. The mirror can serve a moving tag a little late, so pin base images by
+digest where that matters.

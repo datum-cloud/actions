@@ -1,0 +1,11 @@
+name: Use a Docker Hub mirror
+description: >-
+  Pull Docker Hub images through Google's public mirror for the rest of the job,
+  in the Docker daemon and in BuildKit builders created after this step. Docker
+  Hub stays the fallback.
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: '"$GITHUB_ACTION_PATH/use-mirror.sh"'

@@ -206,6 +206,10 @@ Fails when a pnpm project drops the org's install policy. `scripts/pnpm-policy/c
 
 **Inputs:** `path` (default `.`), `pnpm-major` (default `12`), `require-pnpm` (default `false`), `require-lockfile` (default `false`). See [`docs/pnpm-policy/`](docs/pnpm-policy/README.md).
 
+### 15. Docker Hub Mirror (`docker-hub-mirror/action.yml` — composite action)
+
+Sends a job's Docker Hub pulls through `mirror.gcr.io`, with Docker Hub as the fallback, for the Docker daemon and for Buildx builders created after it. It takes no inputs and never fails the job. `test-docker-hub-mirror.yaml` pulls and builds with Docker Hub blocked. See [`docs/docker-hub-mirror/`](docs/docker-hub-mirror/README.md).
+
 ## Common Development Commands
 
 ### Linting Workflows
