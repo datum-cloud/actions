@@ -139,6 +139,77 @@ payload_line() {
   printf '];%300s%s\n' '' "void 'inert';${1:-}"
 }
 
+semgrep_python=$(dirname "$(command -v semgrep)")/python
+lock=$script_dir/requirements.txt
+
+lock_case() {
+  local name=$1 expected=$2 file=$3 status=0
+  shift 3
+  output=$("$semgrep_python" "$script_dir/check-lock.py" "$file" "$@" 2>&1) || status=$?
+  if [[ $status -eq $expected ]]; then
+    report "$name" true "exit $status"
+  else
+    report "$name" false "exit $status, want $expected"
+  fi
+}
+
+lock_case lock-matches-semgrep 0 "$lock"
+expect_output lock-matches-semgrep 'exception: mcp 1.30.0'
+
+for version in 1.29.0 1.30.1; do
+  sed "s/^mcp==[^ ]*/mcp==$version/" "$lock" > "$test_root/lock-mcp.txt"
+  lock_case "lock-other-mcp-$version" 1 "$test_root/lock-mcp.txt"
+  expect_output "lock-other-mcp-$version" "allows only 1.30.0, but the lock pins $version"
+done
+
+fake_semgrep() {
+  local metadata_dir=$test_root/$1/semgrep-1.189.0.dist-info
+  mkdir -p "$metadata_dir"
+  printf 'Metadata-Version: 2.1\nName: semgrep\nVersion: 1.189.0\nRequires-Dist: %s\n' "$2" > "$metadata_dir/METADATA"
+}
+
+fake_semgrep semgrep-allows-mcp 'mcp>=1.29.0'
+PYTHONPATH=$test_root/semgrep-allows-mcp lock_case lock-exception-unneeded 1 "$lock"
+expect_output lock-exception-unneeded 'remove the exception for mcp'
+
+fake_semgrep semgrep-without-mcp 'wcmatch~=8.3'
+PYTHONPATH=$test_root/semgrep-without-mcp lock_case lock-exception-unused 1 "$lock"
+expect_output lock-exception-unused 'no longer requires mcp; remove its exception'
+
+fake_semgrep semgrep-moved-mcp 'mcp==1.29.1'
+PYTHONPATH=$test_root/semgrep-moved-mcp lock_case lock-exception-changed 1 "$lock"
+expect_output lock-exception-changed 'was written for ==1.29.0; review it'
+
+sed 's/^wcmatch==[^ ]*/wcmatch==13.0/' "$lock" > "$test_root/lock-wcmatch.txt"
+lock_case lock-bad-wcmatch 1 "$test_root/lock-wcmatch.txt"
+expect_output lock-bad-wcmatch 'requires wcmatch' 'the lock pins 13.0'
+
+sed 's/^opentelemetry-api==[^ ]*/opentelemetry-api==1.37.0/' "$lock" > "$test_root/lock-opentelemetry.txt"
+lock_case lock-bad-opentelemetry 1 "$test_root/lock-opentelemetry.txt"
+expect_output lock-bad-opentelemetry 'requires opentelemetry-api' 'the lock pins 1.37.0'
+
+sed '/^wcmatch==/d' "$lock" > "$test_root/lock-missing.txt"
+lock_case lock-missing-pin 1 "$test_root/lock-missing.txt"
+expect_output lock-missing-pin 'the lock has no pin for it'
+
+sed 's/^semgrep==[^ ]*/semgrep==1.0.0/' "$lock" > "$test_root/lock-semgrep.txt"
+lock_case lock-other-semgrep 1 "$test_root/lock-semgrep.txt"
+
+: > "$test_root/lock-empty.txt"
+lock_case lock-empty 2 "$test_root/lock-empty.txt"
+
+pip_check=$test_root/pip-check.txt
+"$semgrep_python" -m pip check --disable-pip-version-check > "$pip_check" 2>&1 || true
+lock_case pip-check-consistent 0 "$lock" --pip-check-output "$pip_check"
+
+{ cat "$pip_check"; echo 'semgrep 1.189.0 has requirement wcmatch~=8.3, but you have wcmatch 13.0.'; } > "$test_root/pip-check-extra.txt"
+lock_case pip-check-other-conflict 1 "$lock" --pip-check-output "$test_root/pip-check-extra.txt"
+expect_output pip-check-other-conflict 'pip check: semgrep 1.189.0 has requirement wcmatch'
+
+echo 'No broken requirements found.' > "$test_root/pip-check-clean.txt"
+lock_case pip-check-exception-unneeded 1 "$lock" --pip-check-output "$test_root/pip-check-clean.txt"
+expect_output pip-check-exception-unneeded 'pip check did not report an exception it should'
+
 run_case clean clean 0
 
 run_case injected-eslint injected-eslint 1

@@ -4,6 +4,10 @@
     "local>datum-cloud/.github:renovate-config",
     "helpers:pinGitHubActionDigests"
   ],
+  "description": "wcmatch is ignored because its security fixes are outside the range Semgrep declares, and the code scan never gives it a slow pattern; see Hold on wcmatch in docs/code-scan/README.md",
+  "ignoreDeps": [
+    "wcmatch"
+  ],
   "ignorePaths": [
     "**/node_modules/**",
     "scripts/vuln-scan/testdata/**",
