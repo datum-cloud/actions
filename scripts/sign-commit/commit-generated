@@ -6,7 +6,8 @@
 # moved branch (sign-commit exit 3) is retried: the script fetches BRANCH, resets
 # the checkout to it, and runs COMMAND again so the change is built on the new
 # head. Any other failure ends the run.
-# Needs the sign-commit environment (GH_TOKEN, GITHUB_REPOSITORY).
+# Needs the sign-commit environment (GH_TOKEN, GITHUB_REPOSITORY). COMMAND comes
+# from the branch, so it runs without GH_TOKEN.
 set -euo pipefail
 
 branch=$1
@@ -17,7 +18,7 @@ shift 3
 sign_commit="$(dirname "$0")/sign-commit"
 
 for attempt in 1 2 3 4 5; do
-  "$@"
+  env -u GH_TOKEN "$@"
   if git diff --quiet -- "$path"; then
     echo "${path} is already up to date; nothing to commit."
     exit 0

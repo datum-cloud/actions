@@ -69,6 +69,39 @@ jobs:
     secrets: inherit
 ```
 
+## Commit as a GitHub App
+
+By default the commit is made with `GITHUB_TOKEN`. GitHub then holds the pull
+request's workflow runs for that commit until someone with write access
+approves them, so a required check stays missing and auto-merge waits.
+
+To start CI without that approval, pass a GitHub App's credentials instead of
+`secrets: inherit`:
+
+```yaml
+jobs:
+  update-hash:
+    uses: datum-cloud/actions/.github/workflows/nix-update-hash.yaml@<version>
+    secrets:
+      app-id: ${{ secrets.RELEASE_BOT_APP_ID }}
+      app-private-key: ${{ secrets.RELEASE_BOT_APP_PRIVATE_KEY }}
+```
+
+`secrets: inherit` alone keeps `GITHUB_TOKEN`, because the organization's
+secrets have other names. Before you switch a repository:
+
+- Install the App on the repository, with contents write.
+- If `license/cla` is a required check there, add the App's bot account to the
+  CLA allowlist. Otherwise its commit leaves that check pending.
+
+The token covers only the calling repository and only its contents. The task
+from the branch runs without it in its environment.
+
+Renovate stops rebasing a pull request once another author commits to it. To
+keep it rebasing, add the bot's commit email to `gitIgnoredAuthors` in the
+repository's Renovate config. A rebase drops the generated commit, and this
+workflow makes it again.
+
 ## How It Works
 
 1. Checks out the repository at the triggering commit.
@@ -89,7 +122,7 @@ jobs:
 
 - Trigger on `push` with `paths: [go.mod, go.sum]` so the workflow only runs
   when Go dependencies actually change.
-- Use `secrets: inherit` so `GITHUB_TOKEN` is available to both Nix and the
-  push step.
+- `GITHUB_TOKEN` is always available to the workflow. Pass secrets only to
+  [commit as a GitHub App](#commit-as-a-github-app).
 - This workflow pushes directly to the triggering branch. Do not trigger it on
   `main` — `go.mod` changes should always arrive via a pull request branch.

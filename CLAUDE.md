@@ -135,6 +135,9 @@ Regenerates the calling repo's `NOTICE` file of third-party licenses by running 
 - `notice-path` (optional, default `NOTICE`): File to check and commit
 - `commit-message` (optional, default `chore: update NOTICE for go deps`): Commit message
 
+**Secrets:**
+- `app-id`, `app-private-key` (optional): GitHub App to commit as, so CI starts on the commit without an approval. Without them it commits with `GITHUB_TOKEN`. `nix-update-hash` takes the same two.
+
 See [`docs/update-notice/`](docs/update-notice/README.md).
 
 ### 8. Vulnerability Scan (`.github/workflows/vuln-scan.yaml`)
